@@ -140,30 +140,112 @@ function CardHistory({ barcode, entries }) {
 }
 
 export function SignIn({ client, title }) {
+  const [role, setRole] = useState("staff");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const accounts = {
+    staff: "yohomemassage285@gmail.com",
+    owner: "wineboutique2023@gmail.com",
+  };
+
   async function signIn(event) {
     event.preventDefault();
+    if (busy) return;
     setBusy(true);
     setMessage("");
+
     try {
       const fields = new FormData(event.currentTarget);
-      const { error } = await client.auth.signInWithPassword({ email: fields.get("email").trim(), password: fields.get("password") });
-      if (error) setMessage(error.message);
+      const { error } = await client.auth.signInWithPassword({
+        email: accounts[role],
+        password: fields.get("password"),
+      });
+
+      if (error) {
+        setMessage(
+          error.message === "Invalid API key"
+            ? "Database connection error. Contact administrator."
+            : error.message
+        );
+      }
     } catch {
-      setMessage("Could not sign in. Check your connection and retry.");
+      setMessage("Could not sign in. Please try again.");
     } finally {
       setBusy(false);
     }
   }
-  return <section className="panel gift-panel"><h3>{title}</h3>
-    <form className="form" onSubmit={signIn}>
-      <label>Email<input type="email" name="email" autoComplete="username" required /></label>
-      <label>Password<input type="password" name="password" autoComplete="current-password" required /></label>
-      <button disabled={busy}>Sign in</button>
-    </form>
-    {message && <p role="alert">{message}</p>}
-  </section>;
+
+  return (
+    <section className="panel gift-panel"
+      style={{ maxWidth: 460, margin: "60px auto", padding: 32 }}>
+      <h2 style={{ textAlign: "center" }}>YOHOME</h2>
+      <p style={{ textAlign: "center" }}>
+        Membership &amp; Gift Cards
+      </p>
+
+      <div style={{
+        display: "grid",
+        gridTemplateColumns: "1fr 1fr",
+        gap: 12,
+        margin: "24px 0"
+      }}>
+        {["staff", "owner"].map((item) => (
+          <button
+            key={item}
+            type="button"
+            disabled={busy}
+            aria-pressed={role === item}
+            onClick={() => {
+              setRole(item);
+              setMessage("");
+            }}
+            style={{
+              padding: 18,
+              borderRadius: 12,
+              border: "1px solid #819477",
+              background: role === item ? "#34463b" : "#ffffff",
+              color: role === item ? "#ffffff" : "#34463b",
+              cursor: "pointer",
+              fontWeight: 600
+            }}
+          >
+            {item === "staff" ? "Staff" : "Owner"}
+          </button>
+        ))}
+      </div>
+
+      <form className="form" onSubmit={signIn} key={role}>
+        <input
+          type="email"
+          name="email"
+          value={accounts[role]}
+          autoComplete="username"
+          readOnly
+          hidden
+          style={{ display: "none" }}
+        />
+
+        <label>
+          {role === "staff" ? "Staff Password" : "Owner Password"}
+        </label>
+
+        <input
+          type="password"
+          name="password"
+          autoComplete="current-password"
+          placeholder="Enter password"
+          required
+        />
+
+        <button className="primary" disabled={busy}>
+          {busy ? "Signing in..." : "Sign in"}
+        </button>
+      </form>
+
+      {message && <p role="alert">{message}</p>}
+    </section>
+  );
 }
 
 export default function GiftCards({ ownerView, client, userId, serviceDate, sellers, onLedgerChange }) {
