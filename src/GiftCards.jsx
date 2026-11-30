@@ -266,6 +266,7 @@ export default function GiftCards({ ownerView, client, userId, serviceDate, sell
   const [card, setCard] = useState(null);
   const [missingBarcode, setMissingBarcode] = useState("");
   const [claimOld, setClaimOld] = useState(false);
+  const [claimedAmount, setClaimedAmount] = useState("");
   const [salePayment, setSalePayment] = useState("");
   const [quote, setQuote] = useState(null);
   const [quoteError, setQuoteError] = useState("");
@@ -460,7 +461,7 @@ export default function GiftCards({ ownerView, client, userId, serviceDate, sell
     setManageAction("");
     setSalePayment("");
     setMissingBarcode("");
-    setClaimOld(false);
+    setClaimOld(false); setClaimedAmount("");
     setMessage("");
     if (next === "Approvals") {
       setPending(null);
@@ -481,6 +482,12 @@ export default function GiftCards({ ownerView, client, userId, serviceDate, sell
       duration: card.service_duration, active: true,
     }, ...services.filter((s) => s.code !== card.service_code)]
     : services;
+  const selectedCheckoutService = cardServices.find((service) => service.active && service.code === checkoutService);
+  const selectedPrice = selectedCheckoutService ? Number(selectedCheckoutService.price) : null;
+  const oldEstimate = Boolean(missingBarcode && claimOld && missingBarcode === barcodeInput.trim());
+  const claimedCents = oldEstimate && /^\d{1,7}(\.\d{1,2})?$/.test(claimedAmount) ? cents(claimedAmount) : null;
+  const estimatedRedeemed = oldEstimate && claimedCents !== null && selectedPrice !== null
+    ? Math.min(claimedCents, selectedPrice) : null;
   const primaryPages = owner ? ["Sales", "Checkout", "Manage Gift Cards"] : ["Sales", "Checkout"];
   const tools = owner ? ["Legacy Claim", "Approvals", "Unsold Card Stock", "Balance Adjustment", "Gift Services", "Reports"] : ["Legacy Claim"];
   const selectedSaleService = saleOptions.find((service) => service.code === saleService);
@@ -521,7 +528,7 @@ export default function GiftCards({ ownerView, client, userId, serviceDate, sell
               setQuote(null);
               setQuoteError("");
               setMissingBarcode("");
-              setClaimOld(false);
+              setClaimOld(false); setClaimedAmount("");
               setMessage("");
               setResult(null);
             }}
@@ -554,8 +561,8 @@ export default function GiftCards({ ownerView, client, userId, serviceDate, sell
               <label>Service Date<input name="checkout_date" type="date" defaultValue={serviceDate} required /></label>
             </div>
             <label>Redeem Amount ($)<input name={editableAmount ? "redeem_amount" : undefined}
-              inputMode="decimal" value={eligibleBarcode && !editableAmount ? (quote ? (quote.redeemed / 100).toFixed(2) : "") : redeemInput}
-              readOnly={Boolean(eligibleBarcode && !editableAmount)}
+              inputMode="decimal" value={oldEstimate ? (estimatedRedeemed === null ? "" : (estimatedRedeemed / 100).toFixed(2)) : eligibleBarcode && !editableAmount ? (quote ? (quote.redeemed / 100).toFixed(2) : "") : redeemInput}
+              readOnly={oldEstimate || Boolean(eligibleBarcode && !editableAmount)}
               onChange={(e) => { setRedeemInput(e.target.value); setQuote(null); setQuoteError(""); }} /></label>
             <label>Extra Payment Method<select name="payment" required={quote?.topup > 0}>
               <option value="">Select payment method</option>
@@ -573,21 +580,22 @@ export default function GiftCards({ ownerView, client, userId, serviceDate, sell
               <label><input name="old_card_collected" type="checkbox" value="true" /> Old physical card collected for exchange</label>
             </>}
             <dl className="gift-checkout-totals">
-              <div><dt>Service Price</dt><dd>{quote ? aud(quote.service_price) : "—"}</dd></div>
-              <div><dt>Gift Card Balance</dt><dd>{card ? aud(card.balance) : "—"}</dd></div>
-              <div><dt>Redeem Now</dt><dd>{quote ? aud(quote.redeemed) : "—"}</dd></div>
-              <div><dt>Remaining Balance</dt><dd>{quote ? aud(quote.after) : "—"}</dd></div>
-              <div className="gift-checkout-pay"><dt>Customer Pays</dt><dd>{quote ? aud(quote.topup) : "—"}</dd></div>
+              <div><dt>Service Price</dt><dd>{quote ? aud(quote.service_price) : selectedPrice !== null ? aud(selectedPrice) : "—"}</dd></div>
+              <div><dt>Gift Card Balance</dt><dd>{card ? aud(card.balance) : claimedCents !== null ? aud(claimedCents) : "—"}</dd></div>
+              <div><dt>Redeem Now</dt><dd>{quote ? aud(quote.redeemed) : estimatedRedeemed !== null ? aud(estimatedRedeemed) : "—"}</dd></div>
+              <div><dt>Remaining Balance</dt><dd>{quote ? aud(quote.after) : estimatedRedeemed !== null ? aud(claimedCents - estimatedRedeemed) : "—"}</dd></div>
+              <div className="gift-checkout-pay"><dt>Customer Pays</dt><dd>{quote ? aud(quote.topup) : estimatedRedeemed !== null ? aud(selectedPrice - estimatedRedeemed) : "—"}</dd></div>
             </dl>
+            {oldEstimate && <p role="status">Estimate only — pending Owner approval. No payment or redemption recorded.</p>}
             <button className="primary" disabled={!eligibleBarcode || !quote || Boolean(request)}>Confirm Checkout</button>
           </form>
           <div className="gift-checkout-old">
             <label><input type="checkbox" disabled={!missingBarcode} checked={claimOld}
-              onChange={(e) => setClaimOld(e.target.checked)} /> Existing Previous Old Card</label>
+              onChange={(e) => { setClaimOld(e.target.checked); setClaimedAmount(""); }} /> Existing Previous Old Card</label>
             {missingBarcode && claimOld && <form className="form" onSubmit={(e) => submit(e, "claim",
-              () => { setMissingBarcode(""); setClaimOld(false); setBarcodeInput(""); }, { barcode: missingBarcode })}>
+              () => { setMissingBarcode(""); setClaimOld(false); setClaimedAmount(""); setBarcodeInput(""); }, { barcode: missingBarcode })}>
               <p>Old card: {missingBarcode}</p>
-              <Fields amount="Claimed old card value (AUD)" />
+              <label>Claimed old card value (AUD)<input name="amount" inputMode="decimal" required value={claimedAmount} onChange={(e) => setClaimedAmount(e.target.value)} /></label>
               <label>Old Card Expiry Date<input name="old_expires_on" type="date" required /></label>
               <button>Submit for owner approval</button>
             </form>}
