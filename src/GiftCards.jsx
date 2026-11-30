@@ -599,15 +599,31 @@ export default function GiftCards({ ownerView, client, userId, serviceDate, sell
             <button type="button" aria-pressed={manageView === "records"} onClick={() => setManageView("records")}>Card Records</button>
             <button type="button" aria-pressed={manageView === "add"} onClick={() => { setManageView("add"); setCard(null); }}>Add Card</button>
           </div>
-          {manageView === "add" ? <form className="form" onSubmit={(e) => {
-            const form = e.currentTarget;
-            submit(e, "stock", () => form.reset());
-          }}>
-            <label>Barcode<input name="barcode" autoComplete="off" placeholder="Scan or enter barcode" required
-              onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.form.elements.reason.focus(); } }} /></label>
-            <Fields reason="Reason for registration" />
-            <button className="primary">Register Unsold Card</button>
-          </form> : <>
+         {manageView === "add" ? <form className="form" onSubmit={(e) => {
+  const form = e.currentTarget;
+  submit(e, "stock", () => {
+    form.reset();
+    form.elements.barcode.focus();
+  });
+}}>
+  <label>Barcode
+    <input
+      name="barcode"
+      autoComplete="off"
+      placeholder="Scan or enter barcode"
+      required
+      autoFocus
+    />
+  </label>
+  <input
+    type="hidden"
+    name="reason"
+    value="New stock registration"
+  />
+  <button className="primary" type="submit">
+    Register Unsold Card
+  </button>
+</form> : <>
             <form className="form" onSubmit={(e) => {
               setCard(null);
               setManageAction("");
